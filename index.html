@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>¿Quién soy? - Juego Bíblico (20 niveles, 100 preguntas)</title>
+  <style>
+    :root{
+      --bg1:#d4fc79;
+      --bg2:#96e6a1;
+      --accent:#457b9d;
+      --accent-dark:#1d3557;
+      --good:#43aa8b;
+      --bad:#e63946;
+    }
+    body{
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      margin:0; padding:20px;
+      background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);
+      color:#264653;
+      display:flex; flex-direction:column; align-items:center; min-height:100vh;
+    }
+    h1{ margin:0 0 12px 0; text-shadow:1px 1px 3px #00000022; text-align:center;}
+    #player-setup{
+      background:#fff; padding:22px; border-radius:14px; width:100%; max-width:420px;
+      box-shadow:0 8px 18px rgba(0,0,0,0.15); text-align:center;
+    }
+    #player-setup input{
+      width:80%; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:1rem;
+      margin-top:10px;
+    }
+    #player-setup button{
+      margin-top:12px; padding:10px 18px; border-radius:10px; border:none; background:#2a9d8f; color:white; cursor:pointer; font-weight:700;
+    }
+    #game-screen{ display:none; width:100%; max-width:780px; margin-top:14px; }
+    .top-row{ display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap;}
+    #level-box, #score-box{ font-weight:700; background:#fff; padding:10px 14px; border-radius:10px; box-shadow:0 6px 12px rgba(0,0,0,0.08); }
+    #game-box{
+      background:#fff; margin-top:14px; border-radius:14px; padding:20px; box-shadow:0 10px 20px rgba(0,0,0,0.12);
+    }
+    .clue{
+      background:#a8dadc; color:var(--accent-dark); padding:10px 12px; border-radius:10px; margin:8px 0; font-size:1rem;
+      opacity:0; transform:translateY(18px); animation:fadeSlideIn 0.45s forwards;
+    }
+    @keyframes fadeSlideIn{ to{ opacity:1; transform:none; } }
+    .options{ display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+    .options button{
+      background:var(--accent); color:white; border:none; padding:12px; font-size:1rem; border-radius:8px; cursor:pointer;
+      box-shadow:0 6px 12px rgba(0,0,0,0.12); transition:transform .15s ease, background-color .15s;
+    }
+    .options button:hover:not(:disabled){ transform:scale(1.03); background:var(--accent-dark); }
+    .options button:disabled{ opacity:.75; cursor:default; transform:none; }
+    #feedback{ margin-top:14px; font-weight:700; min-height:48px; }
+    #verse{ margin-top:6px; font-style:italic; color:#555; }
+    #progress-bar{ margin-top:18px; width:100%; height:14px; background:#f1faee; border-radius:12px; overflow:hidden; }
+    #progress{ height:100%; background:linear-gradient(90deg,var(--good),#90be6d); width:0%; transition:width .5s ease; }
+    .controls{ display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap;}
+    .controls button{
+      padding:10px 18px; border-radius:10px; border:none; cursor:pointer; font-weight:700; box-shadow:0 6px 12px rgba(0,0,0,0.12);
+    }
+    #next-btn{ background:#f4a261; color:white; display:none; }
+    #retry-btn{ background:#2a9d8f; color:white; display:none; }
+    #restart-btn{ background:#e63946; color:white; display:none; }
+    #ranking{ margin-top:18px; display:none; width:100%; background:#fff; border-radius:12px; padding:12px; box-shadow:0 8px 18px rgba(0,0,0,0.08); }
+    #ranking h3{ margin:0 0 8px 0; }
+    @media(max-width:720px){
+      #player-setup, #game-box, #ranking{ padding:14px; }
+      .top-row{ flex-direction:column; gap:8px; align-items:stretch; }
+    }
+  </style>
+</head>
+<body>
+  <h1>¿Quién soy? - Juego Bíblico</h1>
+
+  <div id="player-setup">
+    <p>✍️ Ingresa tu nombre para comenzar:</p>
+    <input id="player-name" placeholder="Tu nombre..." />
+    <br/>
+    <button id="start-btn">Comenzar</button>
+  </div>
+
+  <div id="game-screen">
+    <div class="top-row">
+      <div id="level-box">Nivel: —</div>
+      <div id="score-box">⭐ Puntaje: <span id="score">0</span></div>
+    </div>
+
+    <div id="game-box" role="main" aria-live="polite">
+      <div id="clues-container" aria-label="Pistas"></div>
+
+      <div class="options" id="options-container" role="list"></div>
+
+      <div id="feedback" aria-live="assertive"></div>
+      <div id="verse"></div>
+
+      <div id="progress-bar"><div id="progress"></div></div>
+
+      <div class="controls">
+        <button id="retry-btn">🔄 Intentar de nuevo</button>
+        <button id="next-btn">Siguiente ➜</button>
+        <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="ranking">
+      <h3>🏆 Ranking Global (Top 5)</h3>
+      <ol id="ranking-list"></ol>
+    </div>
+  </div>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <audio id="sound-correct" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" preload="auto"></audio>
+  <audio id="sound-wrong" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" preload="auto"></audio>
+  <audio id="sound-levelup" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script>
+    // ===========================
+    // 20 NIVELES × 5 PREGUNTAS = 100
+    // Cada pregunta: {clues:[], options:[], answer:"", explanation:"", verse:""}
+    // ===========================
+    const levels = {
+      "Facil": [
+        { clues:["🐑 Pastor de ovejas","🎯 Venció a un gigante","👑 Fue rey de Israel"], options:["Moisés","David","José","Elías"], answer:"David", explanation:"David venció a Goliat y fue rey de Israel.", verse:"📖 1 Samuel 17" },
+        { clues:["🐋 Tragado por un gran pez","🛶 Enviado a Nínive","🏃 Huyó al principio"], options:["Jonás","Daniel","Pablo","Pedro"], answer:"Jonás", explanation:"Jonás fue enviado a Nínive y un pez lo tragó.", verse:"📖 Jonás 1" },
+        { clues:["👑 Nació en Belén","✨ Hizo milagros","✝️ Resucitó al tercer día"], options:["Jesús","Juan","Pablo","Pedro"], answer:"Jesús", explanation:"Jesús nació en Belén, hizo milagros y resucitó.", verse:"📖 Evangelios" },
+        { clues:["🌊 Cruzó el Mar Rojo","📜 Recibió los Diez Mandamientos","🔥 Zarza ardiente"], options:["Moisés","Josué","Aarón","Samuel"], answer:"Moisés", explanation:"Moisés lideró la salida de Egipto y recibió la Ley.", verse:"📖 Éxodo 14-20" },
+        { clues:["🎨 Tuvo una túnica de colores","🛏️ Fue vendido por sus hermanos","🇪🇬 Llegó a ser gobernador"], options:["José","Jacob","Efraín","Benjamín"], answer:"José", explanation:"José fue vendido y subió a poder en Egipto.", verse:"📖 Génesis 37" }
+      ],
+      "Medio": [
+        { clues:["🦁 En foso de leones","🙏 Oraba tres veces al día","📜 Interpretaba sueños"], options:["Daniel","Jeremías","Isaías","Ezequiel"], answer:"Daniel", explanation:"Daniel oró fielmente y sobrevivió al foso.", verse:"📖 Daniel 6" },
+        { clues:["👑 Rey sabio","📚 Autor de Proverbios","🏛️ Construyó el templo"], options:["Salomón","David","Saúl","Ezequías"], answer:"Salomón", explanation:"Salomón pidió sabiduría y construyó el templo.", verse:"📖 1 Reyes 3" },
+        { clues:["🕊️ Bautizó en el Jordán","📣 Predicó arrepentimiento","👕 Vestía piel de camello"], options:["Juan el Bautista","Pedro","Pablo","Elías"], answer:"Juan el Bautista", explanation:"Preparó el camino y bautizó a Jesús.", verse:"📖 Mateo 3" },
+        { clues:["📖 Médico y evangelista","✍️ Autor del evangelio y de Hechos","👨‍⚕️ Compañero de Pablo"], options:["Lucas","Juan","Marcos","Mateo"], answer:"Lucas", explanation:"Lucas escribió un evangelio y Hechos.", verse:"📖 Lucas 1" },
+        { clues:["🇮🇱 Luchó con ángeles","👨‍👩‍👦 Padre de doce tribus","🔮 Tuvo sueños proféticos"], options:["Jacob","Isaac","Abraham","Noé"], answer:"Jacob", explanation:"Jacob tuvo sueños y fue padre de las tribus.", verse:"📖 Génesis 28" }
+      ],
+      "Dificil": [
+        { clues:["🔥 Arrojados al horno de fuego","👬 Fueron amigos fieles","🙏 No adoraron ídolos"], options:["Sadrac, Mesac y Abed-nego","Daniel y sus amigos","Gedeón y sus hombres","Hazael y Jehú"], answer:"Sadrac, Mesac y Abed-nego", explanation:"Se mantuvieron firmes y Dios los protegió.", verse:"📖 Daniel 3" },
+        { clues:["📯 Profeta mayor","👁️ Tuvo visiones de juicio","📜 Escribió del Mesías"], options:["Isaías","Jonás","Joel","Amós"], answer:"Isaías", explanation:"Isaías profetizó sobre el Mesías y el juicio.", verse:"📖 Isaías 6" },
+        { clues:["🗡️ Fue apedreado","💎 Primer mártir cristiano","📣 Habló con valentía ante líderes"], options:["Esteban","Santiago","Felipe","Timoteo"], answer:"Esteban", explanation:"Esteban fue el primer mártir cristiano.", verse:"📖 Hechos 7" },
+        { clues:["🐑 Juez valiente","🕯️ Venció a un ejército con 300","⚔️ Usó estratagemas"], options:["Gedeón","Sansón","Ilíada","Débora"], answer:"Gedeón", explanation:"Dios usó a Gedeón con un pequeño ejército.", verse:"📖 Jueces 7" },
+        { clues:["👑 Rey pecador","🔪 Amenazó a David","😔 Fue rechazado por Dios"], options:["Saúl","Roboam","Ocozías","Ezequías"], answer:"Saúl", explanation:"Saúl fue el primer rey pero desobedeció.", verse:"📖 1 Samuel 15" }
+      ],
+      "Experto": [
+        { clues:["👑 Reina persa","🙏 Intercedió ante el rey","🎉 Su valor se celebra en Purim"], options:["Ester","Rut","Débora","Ana"], answer:"Ester", explanation:"Ester salvó a su pueblo mediante valentía y oración.", verse:"📖 Ester 4" },
+        { clues:["🔥 Profeta del Monte Carmelo","⚡ Enfrentó a los profetas de Baal","🚀 Subió al cielo en carro de fuego"], options:["Elías","Eliseo","Isaías","Jeremías"], answer:"Elías", explanation:"Elías fue un profeta poderoso que ascendió al cielo.", verse:"📖 1 Reyes 18, 2 Reyes 2" },
+        { clues:["🔮 Soñador y gobernador","🇪🇬 Interpretó sueños de faraón","📦 Guardó provisión para años"], options:["José","Daniel","Joel","Mardoqueo"], answer:"José", explanation:"José interpretó sueños y salvó naciones del hambre.", verse:"📖 Génesis 41" },
+        { clues:["📜 Escritor de Lamentaciones","😭 Llamado ‘el profeta llorón’","⚠️ Predijo la caída de Jerusalén"], options:["Jeremías","Isaías","Ezequiel","Amós"], answer:"Jeremías", explanation:"Jeremías mostró el dolor por la ciudad y el pueblo.", verse:"📖 Jeremías 1" },
+        { clues:["🦁 Juez con fuerza sobrenatural","✂️ Perdió fuerza por su cabello","💔 Historia con Dalila"], options:["Sansón","Gedeón","Samuel","Efraín"], answer:"Sansón", explanation:"Sansón fue nazareo y perdió su fuerza al ser traicionado.", verse:"📖 Jueces 16" }
+      ],
+      "Maestro": [
+        { clues:["🔔 Profeta y juez mujer","🗡️ Lideró a Israel contra Sísara","🎶 Cantó victoria"], options:["Débora","Rut","Miriam","Ana"], answer:"Débora", explanation:"Débora fue jueza y profetisa de Israel.", verse:"📖 Jueces 4-5" },
+        { clues:["🌾 Nuera fiel de Noemí","💍 Se casó con Booz","👑 Antepasada de David"], options:["Rut","Ester","Sara","Rebeca"], answer:"Rut", explanation:"Rut mostró lealtad y se unió al linaje davídico.", verse:"📖 Rut 1-4" },
+        { clues:["👶 Prometido a Abraham","🔪 Casi sacrificado","👴 Padre de Esaú y Jacob"], options:["Isaac","Ishmael","Jacob","José"], answer:"Isaac", explanation:"Isaac fue el hijo de la promesa de Dios.", verse:"📖 Génesis 22" },
+        { clues:["🏗️ Gobernador sabio","📜 Restauró muros de Jerusalén","🙏 Oró por la nación"], options:["Nehemías","Esdras","Zorobabel","Josué"], answer:"Nehemías", explanation:"Nehemías reconstruyó Jerusalén con oración y liderazgo.", verse:"📖 Nehemías 2" },
+        { clues:["🎶 Rey salmista","🎻 Pastor que llegó a reinar","🕊️ Hombre conforme al corazón de Dios"], options:["David","Saúl","Salomón","Ezequías"], answer:"David", explanation:"David compuso muchos salmos y fue rey de Israel.", verse:"📖 Salmo 23" }
+      ],
+      "Leyendas": [
+        { clues:["🌈 Señal de promesa","🚢 Construyó un arca gigante","🐦 Envió paloma"], options:["Noé","Abraham","Enoc","Job"], answer:"Noé", explanation:"Dios prometió no volver a destruir la tierra por agua.", verse:"📖 Génesis 9" },
+        { clues:["📚 Sabio y prudente","👑 Fue rey de Israel","✍️ Asociado a Proverbios"], options:["Salomón","David","Jeremías","Isaías"], answer:"Salomón", explanation:"Salomón es célebre por su sabiduría.", verse:"📖 1 Reyes 3" },
+        { clues:["🛡️ Juez valiente","🗡️ Lideró con Dios la victoria","⭐ Llamado por un ángel"], options:["Gedeón","Sansón","Barac","Josué"], answer:"Gedeón", explanation:"Gedeón lideró con fe y estrategia divina.", verse:"📖 Jueces 6-7" },
+        { clues:["💼 Hombre justo","💸 Probado con pérdidas","🛐 Paciencia y fe"], options:["Job","José","Daniel","Moisés"], answer:"Job", explanation:"Job es ejemplo de paciencia ante el sufrimiento.", verse:"📖 Job 1-2" },
+        { clues:["🔔 Profeta con visión","⚠️ Denunció injusticias","📜 Escribió del remanente"], options:["Amós","Joel","Oseas","Jonás"], answer:"Amós", explanation:"Amós fue profeta social que clamó contra la opresión.", verse:"📖 Amós 1" }
+      ],
+      "Profetas": [
+        { clues:["👁️ Vio huesos secos cobrar vida","🇧🇧 Profeta en el exilio","🔔 Llevó visiones a los exiliados"], options:["Ezequiel","Isaías","Jeremías","Joel"], answer:"Ezequiel", explanation:"Ezequiel recibió visiones poderosas en Babilonia.", verse:"📖 Ezequiel 37" },
+        { clues:["🌪️ Soñador interpretador","👑 Serví a varios reyes","🔐 Interpreté sueños de gobierno"], options:["Daniel","Ezequiel","Jonás","Malaquías"], answer:"Daniel", explanation:"Daniel interpretó sueños reales y tuvo visiones.", verse:"📖 Daniel 2" },
+        { clues:["📢 Profeta mayor","👑 Habló al reino dividido","📜 Conocido por su mensaje de esperanza"], options:["Isaías","Jonás","Joel","Nahúm"], answer:"Isaías", explanation:"Isaías habló del juicio y la venida del Salvador.", verse:"📖 Isaías 53" },
+        { clues:["📯 Profeta que habló de arrepentimiento","🔔 Llamó al pueblo al pacto","📜 Contiene oráculos sobre la restauración"], options:["Joel","Zacarías","Oseas","Habacuc"], answer:"Joel", explanation:"Joel habló del día del Señor y del arrepentimiento.", verse:"📖 Joel 2" },
+        { clues:["💧 Profeta que sufrió rechazo","😭 Lamentaciones","⚠️ Predijo la caída de Jerusalén"], options:["Jeremías","Ezequiel","Isaías","Miqueas"], answer:"Jeremías", explanation:"Jeremías fue el ‘profeta llorón’ por la ciudad.", verse:"📖 Jeremías 1" }
+      ],
+      "Apostoles": [
+        { clues:["🐓 Negué tres veces","👣 Caminé sobre el agua (intenté)","✝️ Fui pilar de la iglesia"], options:["Pedro","Juan","Santiago","Tomás"], answer:"Pedro", explanation:"Pedro fue líder de la iglesia primitiva.", verse:"📖 Mateo 26; Hechos" },
+        { clues:["✍️ Escribí muchas cartas","🌍 Misionero a los gentiles","⚔️ Ex perseguía cristianos"], options:["Pablo","Bernabé","Pedro","Andrés"], answer:"Pablo", explanation:"Pablo impulsó la iglesia y escribió epístolas.", verse:"📖 Hechos 9" },
+        { clues:["📖 Amado discípulo","✍️ Autor de evangelios y cartas","🏠 Cercano a Jesús"], options:["Juan","Mateo","Lucas","Marcos"], answer:"Juan", explanation:"Juan fue llamado ‘el discípulo amado’ y escribió varios libros.", verse:"📖 Juan 13" },
+        { clues:["🧭 Dudo hasta ver pruebas","🔧 Fue incrédulo inicial","✋ Tocó las heridas de Jesús"], options:["Tomás","Bartolomé","Felipe","Santiago"], answer:"Tomás", explanation:"Tomás pidió ver para creer y luego confesó.", verse:"📖 Juan 20" },
+        { clues:["🔔 Hermano de Juan","⛵ Pescador","👋 Llamado al ministerio con Jesús"], options:["Santiago","Pedro","Andrés","Felipe"], answer:"Santiago", explanation:"Santiago fue uno de los apóstoles y hermano de Juan.", verse:"📖 Mateo 4" }
+      ],
+      "Martires": [
+        { clues:["🪨 Apedreado en Jerusalén","📣 Fue defensor del evangelio","🎯 Primer mártir"], options:["Esteban","Jacobo","Pablo","Pedro"], answer:"Esteban", explanation:"Esteban fue apedreado por su fe.", verse:"📖 Hechos 7" },
+        { clues:["⚔️ Ejecutado por espada","👑 Hijo de Zebedeo","📯 Fue apóstol"], options:["Jacobo (hijo de Zebedeo)","Juan","Simón","Mateo"], answer:"Jacobo (hijo de Zebedeo)", explanation:"Jacobo fue martirizado por su fe.", verse:"📖 Hechos 12" },
+        { clues:["🔧 Obrero misionero","🛐 Tradición de martirio","📜 Compañero de Pablo"], options:["Timoteo","Silas","Tito","Bernabé"], answer:"Silas", explanation:"Silas acompañó misiones y sufrió por el evangelio.", verse:"📖 Hechos" },
+        { clues:["✝️ Se le honra como mártir","📖 Figura histórica temprana","👤 Discípulo de la iglesia primitiva"], options:["Policarpo","Papías","Marción","Clemente"], answer:"Policarpo", explanation:"Policarpo es recordado como mártir de la iglesia primitiva.", verse:"Tradición patrística" },
+        { clues:["🕊️ Testigo fiel hasta la muerte","✍️ Tradiciones de sufrimiento","🏛️ Figura eclesiástica"], options:["Ignacio de Antioquía","Orígenes","Tertuliano","Ireneo"], answer:"Ignacio de Antioquía", explanation:"Ignacio sufrió por la fe y dejó cartas a las iglesias.", verse:"Tradición patrística" }
+      ],
+      "Reinas": [
+        { clues:["👸 Reina de Sabá","🧭 Visitó a Salomón","🎁 Trajo tesoros"], options:["Reina de Sabá","Ester","Rut","María"], answer:"Reina de Sabá", explanation:"Visitó a Salomón para probar su sabiduría.", verse:"📖 1 Reyes 10" },
+        { clues:["👑 Reina que se casó con un rey extranjero","🙏 Intercedió por su pueblo","📜 Historia en libros"], options:["Ester","Atalía","Jezabel","Abigail"], answer:"Ester", explanation:"Ester valientemente intercedió por su pueblo.", verse:"📖 Ester 4" },
+        { clues:["😈 Apoyó la idolatría en Israel","👑 Esposa de Acab","🔥 Enfrentó alías del profeta Elías"], options:["Jezabel","Atalía","Ana","Mical"], answer:"Jezabel", explanation:"Jezabel promovió culto pagano en Israel.", verse:"📖 1 Reyes 18" },
+        { clues:["👸 Reina que probó la sabiduría de Salomón","🧭 Viajó con finalidad de aprendizaje","🎁 Trajo oro y especias"], options:["Reina de Sabá","Ester","Bat-Sheba","María"], answer:"Reina de Sabá", explanation:"Su visita destaca el prestigio de Salomón.", verse:"📖 1 Reyes 10" },
+        { clues:["✨ Mujer notable por su fe","👠 Posición de autoridad regional","📜 Mención en historia bíblica"], options:["Abigail","Rut","Débora","Ana"], answer:"Abigail", explanation:"Abigail mostró discreción y fe al mediar por su casa.", verse:"📖 1 Samuel 25" }
+      ],
+      "Reyes": [
+        { clues:["👑 Rey sabio","📚 Escribió Proverbios","🏛️ Construyó el Templo"], options:["Salomón","David","Saúl","Ezequías"], answer:"Salomón", explanation:"Salomón fue famoso por su sabiduría y el templo.", verse:"📖 1 Reyes 3" },
+        { clues:["👑 Rey justo reformador","🔧 Abrió renovaciones de la ley","📖 Restableció el culto"], options:["Josías","Ezequías","Acab","Ocozías"], answer:"Josías", explanation:"Josías restauró el culto a Dios en Judá.", verse:"📖 2 Reyes 22" },
+        { clues:["⚔️ Primer rey de Israel","🏹 Elegido por Samuel","😔 Luego desobedeció"], options:["Saúl","David","Saúl II","Roboam"], answer:"Saúl", explanation:"Saúl fue ungido pero falló en obediencia.", verse:"📖 1 Samuel 9-15" },
+        { clues:["👑 Rey guerrero y poeta","🎶 Autor de salmos","🔱 Fue pastor antes de ser rey"], options:["David","Salomón","Saúl","Jeroboam"], answer:"David", explanation:"David fue rey, músico y poeta reconocido.", verse:"📖 2 Samuel" },
+        { clues:["🔧 Reformador espiritual","🏗️ Fortificó Jerusalén","🙏 Confió en Dios ante asedios"], options:["Ezequías","Josías","Manasés","Amon"], answer:"Ezequías", explanation:"Ezequías confió en Dios y vivió tiempos de reforma.", verse:"📖 2 Reyes 18-20" }
+      ],
+      "Mujeres": [
+        { clues:["👩 Madre de Isaac","😂 Se rió de la promesa","👵 Dios la bendijo en la vejez"], options:["Sara","Rebeca","Ana","Raquel"], answer:"Sara", explanation:"Sara dio a luz a Isaac en la vejez.", verse:"📖 Génesis 21" },
+        { clues:["🙏 Mujer que oró por un hijo","👦 Dio a luz a Samuel","🏛️ Entregó a su hijo al templo"], options:["Ana","María","Elisabet","Marta"], answer:"Ana", explanation:"Ana oró y entregó a Samuel al ministerio.", verse:"📖 1 Samuel 1" },
+        { clues:["👰 Nuera fiel a Noemí","💍 Se casó con Booz","🌾 Antepasada de David"], options:["Rut","Ester","Sara","Abigail"], answer:"Rut", explanation:"Rut mostró lealtad y entró en la genealogía de David.", verse:"📖 Rut 1-4" },
+        { clues:["👩 Madre de Jesús","👼 Visitada por un ángel","🎵 Cantó un cántico de alabanza"], options:["María","Marta","María Magdalena","Sara"], answer:"María", explanation:"María fue la madre de Jesús y aceptó la voluntad de Dios.", verse:"📖 Lucas 1" },
+        { clues:["✝️ Discípula presente en la resurrección","💬 Testigo del sepulcro","👥 Anunció la resurrección"], options:["María Magdalena","Lidia","Priscila","Tabita"], answer:"María Magdalena", explanation:"María Magdalena fue testigo del Cristo resucitado.", verse:"📖 Juan 20" }
+      ],
+      "Ninos": [
+        { clues:["🧒 Fue dedicado al servicio","📣 Llamado por Dios desde niño","🙏 Creció en la casa del Señor"], options:["Samuel","Josías","Timoteo","David"], answer:"Samuel", explanation:"Samuel fue llamado por Dios desde niño y sirvió al templo.", verse:"📖 1 Samuel 3" },
+        { clues:["👑 Fue hecho rey muy joven","📜 Reformó la tierra","🔍 Halló el libro de la ley"], options:["Josías","Salomón","Joás","Ezequías"], answer:"Josías", explanation:"Josías fue rey desde niño y realizó reformas.", verse:"📖 2 Reyes 22" },
+        { clues:["🍞 Niño con panes y peces","🙏 Jesús lo multiplicó","👦 Su ofrenda alimentó multitudes"], options:["El muchacho de los panes y peces","Lázaro","Bartimeo","Eutiquio"], answer:"El muchacho de los panes y peces", explanation:"Jesús multiplicó la ofrenda del niño para alimentar a la multitud.", verse:"📖 Juan 6" },
+        { clues:["🏠 Hijo de la viuda de Sarepta","🍞 Proveído por el profeta","🙏 Fue atendido por un milagro"], options:["Hijo de la viuda (Sarepta)","Isaías","Jonás","Ezequías"], answer:"Hijo de la viuda (Sarepta)", explanation:"El profeta Elías oró y Dios restauró al hijo de la viuda.", verse:"📖 1 Reyes 17" },
+        { clues:["👦 Niño discípulo","📚 Aprendió de los maestros","🙏 Llamado por Dios"], options:["Timoteo","Onésimo","Samuel","Josías"], answer:"Timoteo", explanation:"Timoteo fue colaborador joven de Pablo.", verse:"📖 1 Timoteo" }
+      ],
+      "MilagrosHechos": [
+        { clues:["🚪 Cojo sanado en la puerta hermosa","🙌 Pedro y Juan lo sanaron","⛪ Saltó y alabó a Dios"], options:["Cojo de la puerta hermosa","Tabita","Eutico","Dorcas"], answer:"Cojo de la puerta hermosa", explanation:"Fue sanado por Pedro y Juan en el nombre de Jesús.", verse:"📖 Hechos 3" },
+        { clues:["👩 Discípula resucitada por Pedro","🧵 Era conocida por sus obras","🏙️ Vivía en Joppe"], options:["Tabita (Dorcas)","Lidia","Priscila","Febe"], answer:"Tabita (Dorcas)", explanation:"Tabita fue restaurada a la vida por Pedro.", verse:"📖 Hechos 9" },
+        { clues:["🏛️ Carcelero de Filipos","🔔 Se convirtió después de un terremoto","📖 Fue bautizado con su familia"], options:["Carcelero de Filipos","Cornelio","Lázaro","Eneas"], answer:"Carcelero de Filipos", explanation:"Tras un milagro y convicción, el carcelero creyó y fue bautizado.", verse:"📖 Hechos 16" },
+        { clues:["😴 Eutico cayó de la ventana","📖 Fue levantado por Pablo","🪑 Sucedió durante una larga enseñanza"], options:["Eutico","Tiatira","Onésimo","Simón"], answer:"Eutico", explanation:"Eutico fue resucitado por Pablo después de caer dormido.", verse:"📖 Hechos 20" },
+        { clues:["🧔 Sanado por Pablo en Listra","🏥 Fue por la fe del apóstol","🏙️ Comunidad reunida"], options:["Eneas","Aquila","Priscila","Tabita"], answer:"Eneas", explanation:"Eneas fue sanado por Pedro o apóstoles en Hechos contextos (tradición variante)", verse:"📖 Hechos 9 / Lucas relatos" }
+      ],
+      "Visiones": [
+        { clues:["📖 Apocalipsis en Patmos","🌊 Vio el trono de Dios","✍️ Escribió cartas a iglesias"], options:["Juan el apóstol","Pedro","Pablo","Santiago"], answer:"Juan el apóstol", explanation:"Juan recibió la revelación que conocemos como Apocalipsis.", verse:"📖 Apocalipsis 1" },
+        { clues:["💭 Rey que soñó estatua de metales","🔮 Tuvo interpretación por Daniel","👑 Reino dividido en piezas"], options:["Nabucodonosor","Ciro","Darío","Artajerjes"], answer:"Nabucodonosor", explanation:"Su sueño fue interpretado por Daniel.", verse:"📖 Daniel 2" },
+        { clues:["🌟 Soñador de sueños proféticos","🛌 Interpretó muchas visiones","📈 Llegó a ser alto en la corte"], options:["Daniel","José","Ezequiel","Samuel"], answer:"Daniel", explanation:"Daniel recibió visiones sobre futuros reinos.", verse:"📖 Daniel 7" },
+        { clues:["📜 Vio carros y visiones del templo","🌀 Profeta exiliado en Babilonia","👁️ Mostró signos dramáticos"], options:["Ezequiel","Jeremías","Isaías","Amós"], answer:"Ezequiel", explanation:"Ezequiel tuvo visiones simbólicas y proféticas.", verse:"📖 Ezequiel 1,37" },
+        { clues:["💤 Soñador de sueños en Egipto","🌾 Interpretaba con sabiduría","🛌 Su fama creció por revelaciones"], options:["José","Daniel","José (Nuevo Testamento no)","Salomón"], answer:"José", explanation:"José interpretó sueños y su don lo llevó a la corte de Egipto.", verse:"📖 Génesis 41" }
+      ]
+    };
+
+    // ===========================
+    // Estado del juego y utilidades
+    // ===========================
+    const levelNames = Object.keys(levels);
+    let currentLevelIndex = 0;
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let playerName = "";
+
+    // DOM
+    const startBtn = document.getElementById("start-btn");
+    const playerNameInput = document.getElementById("player-name");
+    const playerSetup = document.getElementById("player-setup");
+    const gameScreen = document.getElementById("game-screen");
+    const levelBox = document.getElementById("level-box");
+    const scoreBox = document.getElementById("score");
+    const cluesContainer = document.getElementById("clues-container");
+    const optionsContainer = document.getElementById("options-container");
+    const feedbackBox = document.getElementById("feedback");
+    const verseBox = document.getElementById("verse");
+    const progressBar = document.getElementById("progress");
+    const nextBtn = document.getElementById("next-btn");
+    const retryBtn = document.getElementById("retry-btn");
+    const restartBtn = document.getElementById("restart-btn");
+    const rankingBox = document.getElementById("ranking");
+    const rankingList = document.getElementById("ranking-list");
+
+    const soundCorrect = document.getElementById("sound-correct");
+    const soundWrong = document.getElementById("sound-wrong");
+    const soundLevelUp = document.getElementById("sound-levelup");
+
+    // Mezcla Fisher-Yates
+    function shuffle(array){
+      const arr = array.slice();
+      for(let i=arr.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+      return arr;
+    }
+
+    // Confetti util
+    function burstConfetti(p=80){
+      confetti({ particleCount: p, spread: 70, origin:{ y:0.6 } });
+    }
+
+    // Iniciar juego
+    startBtn.addEventListener("click", () => {
+      const name = playerNameInput.value.trim();
+      if(!name){ alert("Por favor escribe tu nombre"); return; }
+      playerName = name;
+      playerSetup.style.display = "none";
+      gameScreen.style.display = "block";
+      // iniciar en primer nivel
+      currentLevelIndex = 0;
+      currentQuestionIndex = 0;
+      score = 0;
+      scoreBox.textContent = score;
+      loadCurrentQuestion();
+    });
+
+    // Cargar pregunta actual
+    function loadCurrentQuestion(){
+      const level = levelNames[currentLevelIndex];
+      const question = levels[level][currentQuestionIndex];
+
+      levelBox.textContent = `Nivel: ${level}`;
+      feedbackBox.textContent = "";
+      verseBox.textContent = "";
+      nextBtn.style.display = "none";
+      retryBtn.style.display = "none";
+      restartBtn.style.display = "none";
+
+      // mostrar pistas (en orden original)
+      cluesContainer.innerHTML = "";
+      question.clues.forEach((c, i) => {
+        const d = document.createElement("div");
+        d.className = "clue";
+        d.style.animationDelay = (i*0.25) + "s";
+        d.textContent = c;
+        cluesContainer.appendChild(d);
+      });
+
+      // mostrar opciones mezcladas
+      optionsContainer.innerHTML = "";
+      const shuffled = shuffle(question.options);
+      shuffled.forEach(opt => {
+        const b = document.createElement("button");
+        b.textContent = opt;
+        b.onclick = () => answerSelected(opt);
+        optionsContainer.appendChild(b);
+      });
+
+      // progreso dentro del nivel (porcentaje de preguntas completadas)
+      const prog = ((currentQuestionIndex)/levels[level].length) * 100;
+      progressBar.style.width = prog + "%";
+    }
+
+    // responder
+    function answerSelected(selected){
+      const level = levelNames[currentLevelIndex];
+      const question = levels[level][currentQuestionIndex];
+      // desactivar botones y marcar
+      const btns = optionsContainer.querySelectorAll("button");
+      btns.forEach(b => {
+        b.disabled = true;
+        if(b.textContent === question.answer) b.style.backgroundColor = "var(--good)";
+        if(b.textContent === selected && b.textContent !== question.answer) b.style.backgroundColor = "var(--bad)";
+      });
+
+      if(selected === question.answer){
+        score += 10; // puntos por acierto
+        scoreBox.textContent = score;
+        feedbackBox.style.color = "var(--good)";
+        feedbackBox.textContent = `✅ ¡Correcto! ${question.explanation}`;
+        verseBox.textContent = question.verse;
+        soundCorrect.play();
+        nextBtn.style.display = "inline-block";
+        burstConfetti(80);
+      } else {
+        feedbackBox.style.color = "var(--bad)";
+        feedbackBox.textContent = "❌ Incorrecto. Puedes intentar de nuevo.";
+        verseBox.textContent = "";
+        soundWrong.play();
+        retryBtn.style.display = "inline-block";
+      }
+    }
+
+    // intentar de nuevo (recargar misma pregunta)
+    retryBtn.addEventListener("click", () => {
+      loadCurrentQuestion();
+    });
+
+    // siguiente pregunta / avance
+    nextBtn.addEventListener("click", () => {
+      const level = levelNames[currentLevelIndex];
+      if(currentQuestionIndex < levels[level].length - 1){
+        currentQuestionIndex++;
+        loadCurrentQuestion();
+      } else {
+        // fin del nivel -> subir nivel
+        soundLevelUp.play();
+        burstConfetti(150);
+        const nextLevelIdx = currentLevelIndex + 1;
+        if(nextLevelIdx < levelNames.length){
+          // mostrar versículo motivador breve antes de avanzar
+          const motiv = [
+            "💡 Josué 1:9 - Sé fuerte y valiente; no temas.",
+            "💡 Filipenses 4:13 - Todo lo puedo en Cristo que me fortalece.",
+            "💡 Salmo 23:1 - Jehová es mi pastor; nada me faltará.",
+            "💡 Isaías 41:10 - No temas, porque yo estoy contigo.",
+            "💡 Romanos 8:31 - Si Dios es por nosotros, ¿quién contra nosotros?"
+          ];
+          feedbackBox.style.color = "#264653";
+          feedbackBox.textContent = `🚀 ¡Pasaste el nivel ${levelNames[currentLevelIndex]}! Versículo: ${motiv[Math.floor(Math.random()*motiv.length)]}`;
+          // avanzar después de 1.6s
+          setTimeout(() => {
+            currentLevelIndex = nextLevelIdx;
+            currentQuestionIndex = 0;
+            loadCurrentQuestion();
+          }, 1600);
+        } else {
+          // último nivel completado
+          endGame();
+        }
+      }
+    });
+
+    // fin del juego
+    function endGame(){
+      feedbackBox.style.color = "#264653";
+      feedbackBox.textContent = `🎉 ¡Felicidades ${playerName}! Completaste todos los niveles. Puntaje final: ${score}`;
+      verseBox.textContent = "";
+      optionsContainer.innerHTML = "";
+      nextBtn.style.display = "none";
+      retryBtn.style.display = "none";
+      restartBtn.style.display = "inline-block";
+      progressBar.style.width = "100%";
+      saveRanking();
+      showRanking();
+      burstConfetti(220);
+    }
+
+    // reiniciar todo
+    restartBtn.addEventListener("click", () => {
+      currentLevelIndex = 0;
+      currentQuestionIndex = 0;
+      score = 0;
+      scoreBox.textContent = score;
+      rankingBox.style.display = "none";
+      loadCurrentQuestion();
+    });
+
+    // ranking (localStorage)
+    function saveRanking(){
+      const key = "bibleGameRanking_v1";
+      let ranking = JSON.parse(localStorage.getItem(key) || "[]");
+      ranking.push({name: playerName, score: score, date: new Date().toLocaleDateString()});
+      ranking.sort((a,b) => b.score - a.score);
+      ranking = ranking.slice(0,5);
+      localStorage.setItem(key, JSON.stringify(ranking));
+    }
+    function showRanking(){
+      const key = "bibleGameRanking_v1";
+      const ranking = JSON.parse(localStorage.getItem(key) || "[]");
+      rankingList.innerHTML = "";
+      ranking.forEach(r => {
+        const li = document.createElement("li");
+        li.textContent = `${r.name} - ${r.score} pts (${r.date})`;
+        rankingList.appendChild(li);
+      });
+      rankingBox.style.display = "block";
+      // scroll to ranking
+      rankingBox.scrollIntoView({behavior:"smooth"});
+    }
+
+    // inicializa visualmente con primer nivel en espera (pero no cargar hasta empezar)
+    levelBox.textContent = "Nivel: —";
+  </script>
+</body>
+</html>
